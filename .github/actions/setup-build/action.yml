@@ -1,0 +1,46 @@
+# Prepares a Linux or Windows runner to build and test the workspace: system libraries (Linux),
+# BtbN's FFmpeg 9.1 with FFMPEG_DIR and library paths set, the detector models, and the cargo cache.
+name: Set up the build
+description: FFmpeg, models, system libraries and cargo cache for Linux and Windows runners
+
+runs:
+  using: composite
+  steps:
+    - name: Install the Linux build libraries
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends clang pkg-config patchelf \
+          libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libxcb1-dev \
+          libfontconfig-dev libfreetype-dev libvulkan-dev libasound2-dev libzstd-dev
+
+    - name: Fetch FFmpeg
+      shell: bash
+      run: |
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          dir="$(cygpath -u "$RUNNER_TEMP")/ffmpeg"
+          bash scripts/fetch-ffmpeg.sh win64 "$dir"
+          win="$(cygpath -w "$dir")"
+          echo "FFMPEG_DIR=$win" >>"$GITHUB_ENV"
+          echo "$win\\bin" >>"$GITHUB_PATH"
+          echo "LIBCLANG_PATH=C:\\Program Files\\LLVM\\bin" >>"$GITHUB_ENV"
+        else
+          dir="$RUNNER_TEMP/ffmpeg"
+          bash scripts/fetch-ffmpeg.sh linux64 "$dir"
+          echo "FFMPEG_DIR=$dir" >>"$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=$dir/lib/pkgconfig" >>"$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$dir/lib" >>"$GITHUB_ENV"
+        fi
+
+    - name: Cache the RetinaFace model
+      uses: actions/cache@v6
+      with:
+        path: models/retinaface_r50.onnx
+        key: retinaface-r50-d3b4aa33263d82bb369e28e4330df07554dceb0be5614d025ce7b3d7dbad00e1
+
+    - name: Fetch the models
+      shell: bash
+      run: bash scripts/fetch-models.sh
+
+    - uses: Swatinem/rust-cache@v2
