@@ -1,0 +1,27 @@
+[package]
+name = "anon-detect"
+description = "Face detectors on ONNX Runtime: YuNet (primary) and RetinaFace ResNet50 (verifier)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+anon-core.workspace = true
+anon-imgproc.workspace = true
+ort.workspace = true
+thiserror.workspace = true
+
+# The GPU execution providers each platform's prebuilt ONNX Runtime ships; the code picks one at run
+# time (see `Backend::Auto`). Keep these conditions in step with the `cfg`s in src/lib.rs.
+[target.'cfg(target_os = "macos")'.dependencies]
+ort = { workspace = true, features = ["coreml"] }
+
+[target.'cfg(any(all(target_os = "linux", target_env = "gnu", any(target_arch = "x86_64", target_arch = "aarch64")), all(target_os = "windows", target_arch = "x86_64")))'.dependencies]
+ort = { workspace = true, features = ["cuda"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+ort = { workspace = true, features = ["directml"] }
+
+[lints]
+workspace = true
