@@ -1,0 +1,24 @@
+[package]
+name = "anon-pipeline"
+description = "Gating, fusion, tracking, masking, verification, review queue and re-rendering"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+anon-core.workspace = true
+anon-detect.workspace = true
+anon-imgproc.workspace = true
+anon-track.workspace = true
+anon-video.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
