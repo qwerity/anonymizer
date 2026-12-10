@@ -1,0 +1,37 @@
+[package]
+name = "anon-review"
+description = "Native application window: open and anonymize videos, review flagged footage, edit masks, re-render"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow = { workspace = true, optional = true }
+anon-core.workspace = true
+anon-detect.workspace = true
+anon-imgproc.workspace = true
+anon-pipeline.workspace = true
+anon-video.workspace = true
+futures.workspace = true
+gpui-kit.workspace = true
+image.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+futures = { workspace = true, features = ["executor"] }
+gpui-kit = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+
+[features]
+# Off-screen screenshots of the window (examples/shot.rs); never part of the shipped binary.
+shot = ["dep:anyhow", "gpui-kit/test-support", "image/png"]
+
+[[example]]
+name = "shot"
+required-features = ["shot"]
+
+[lints]
+workspace = true
