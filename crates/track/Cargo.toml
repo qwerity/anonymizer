@@ -1,0 +1,16 @@
+[package]
+name = "anon-track"
+description = "Deterministic box propagation between keyframes with pyramidal Lucas-Kanade optical flow"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+anon-core.workspace = true
+anon-imgproc.workspace = true
+image.workspace = true
+optical-flow-lk.workspace = true
+
+[lints]
+workspace = true
