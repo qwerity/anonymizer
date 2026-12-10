@@ -1,0 +1,43 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/imgproc", "crates/video", "crates/detect", "crates/track", "crates/pipeline", "crates/cli", "crates/review"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+
+[workspace.dependencies]
+anon-core = { path = "crates/core" }
+anon-imgproc = { path = "crates/imgproc" }
+anon-video = { path = "crates/video" }
+anon-detect = { path = "crates/detect" }
+anon-track = { path = "crates/track" }
+anon-pipeline = { path = "crates/pipeline" }
+anon-review = { path = "crates/review" }
+
+anyhow = "1.0.104"
+clap = { version = "4.6.7", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+# Bindings to the installed FFmpeg libraries: exact per-frame timestamps and packet-level copy.
+ffmpeg-next = { version = "9.1.0", default-features = false, features = ["codec", "format", "software-scaling"] }
+futures = { version = "0.3.34", default-features = false, features = ["std"] }
+# Native review window: GPUI plus its component library (buttons, inputs, theme).
+gpui-kit = { version = "0.13.0", default-features = false, features = ["gpui-pre", "component", "assets"] }
+image = { version = "0.25.10", default-features = false }
+optical-flow-lk = { version = "0.6.0", default-features = false }
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "copy-dylibs", "tls-rustls", "ndarray"] }
+serde = { version = "1.0.229", default-features = false, features = ["std", "derive"] }
+serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+sha2 = { version = "0.11.3", default-features = false }
+tempfile = { version = "3.27.0", default-features = false }
+thiserror = { version = "2.0.21", default-features = false, features = ["std"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+
+[profile.release]
+debug = "line-tables-only"

@@ -1,0 +1,8 @@
+/target/
+/dist/
+/data/
+/docs/img/
+/models/retinaface_r50.onnx
+*.partial
+.DS_Store
+.idea/

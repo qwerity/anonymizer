@@ -1,0 +1,4 @@
+# ffmpeg-sys-next's build script runs bindgen over FFmpeg's headers, which recurses past MSVC's
+# default 1 MiB main-thread stack. Also applies to build scripts, which are host binaries here.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=/STACK:16777216"]
