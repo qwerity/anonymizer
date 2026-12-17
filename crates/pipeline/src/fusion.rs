@@ -7,7 +7,8 @@
 //!   seen from above, the usual view from a head camera, fail it. Masked and sent to review.
 //! * edge heads (see [`EdgeHeads`]): a large box at the top edge with a moderate score; probable in
 //!   `mask` mode, weak in `review` mode.
-//! * person heads: with a person model, a face inside a person's head region scoring at least
+//! * person heads: with a person model, a face inside a person's head region (small ones only, see
+//!   [`crate::heads`]) scoring at least
 //!   `head_face_score` on either detector is probable. Faces of people far from the camera are too
 //!   small for the verifier or the landmark check to corroborate, and the person box already does.
 //! * weak: anything else above `weak_score`. Not masked, sent to review.

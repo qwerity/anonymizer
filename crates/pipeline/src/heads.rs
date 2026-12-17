@@ -13,6 +13,11 @@ use crate::PipelineError;
 pub const HEAD_INPUT: u32 = 224;
 /// Smallest head region side, in source pixels.
 const MIN_SIDE: f32 = 32.0;
+/// Largest head region searched, as a share of the frame's shorter side. Faces in larger regions
+/// are big enough for the full-frame detectors, and a person box that large is usually a close-up
+/// of arms or a body, where the resized region makes textures look like faces. A larger region is
+/// not returned either, so a face inside it gets no `head_face_score` rule in fusion.
+const MAX_SIDE_SHARE: f32 = 0.25;
 /// People per keyframe whose heads are searched, highest score first.
 pub const MAX_HEADS: usize = 16;
 
@@ -40,6 +45,11 @@ pub fn head_region(person: Rect, frame: (f32, f32)) -> Rect {
     Rect::new(x, y, side, side)
 }
 
+/// Whether region `r` is small enough to search, in a `frame` (width, height) image.
+fn small_enough(r: Rect, frame: (f32, f32)) -> bool {
+    r.w <= MAX_SIDE_SHARE * frame.0.min(frame.1)
+}
+
 /// `d`, found in an image that maps to source pixels by scaling with `k` and moving by `origin`.
 fn placed(d: &Detection, k: (f32, f32), origin: (f32, f32)) -> Detection {
     let mut out = d.scaled(k.0, k.1);
@@ -54,8 +64,8 @@ fn placed(d: &Detection, k: (f32, f32), origin: (f32, f32)) -> Detection {
     out
 }
 
-/// Runs both face detectors on the head region of each of the first [`MAX_HEADS`] `people` in
-/// `full` (people in `full`'s pixels).
+/// Runs both face detectors on the head regions of the [`MAX_HEADS`] highest-scoring `people` in
+/// `full` (people in `full`'s pixels) whose region is small enough ([`MAX_SIDE_SHARE`]).
 ///
 /// # Errors
 /// Detector or image errors.
@@ -70,8 +80,9 @@ pub fn search(
     let mut people = people.to_vec();
     people.sort_by(|a, b| b.score.total_cmp(&a.score));
     let mut found = HeadFaces::default();
-    for person in people.iter().take(MAX_HEADS) {
-        let r = head_region(person.rect, frame);
+    let regions =
+        people.iter().map(|person| head_region(person.rect, frame)).filter(|r| small_enough(*r, frame));
+    for r in regions.take(MAX_HEADS) {
         #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "inside the frame")]
         let (x0, y0, x1, y1) =
             (r.x.floor() as u32, r.y.floor() as u32, (r.x + r.w).ceil() as u32, (r.y + r.h).ceil() as u32);
@@ -107,6 +118,13 @@ mod tests {
         assert_eq!(r, Rect::new(0.0, 0.0, 32.0, 32.0));
         let r = head_region(Rect::new(90.0, 70.0, 300.0, 300.0), (100.0, 80.0));
         assert_eq!(r, Rect::new(20.0, 0.0, 80.0, 80.0));
+    }
+
+    #[test]
+    fn only_small_head_regions_are_searched() {
+        let frame = (1920.0, 1080.0);
+        assert!(small_enough(head_region(Rect::new(1000.0, 300.0, 60.0, 180.0), frame), frame));
+        assert!(!small_enough(head_region(Rect::new(0.0, 0.0, 1200.0, 1080.0), frame), frame));
     }
 
     #[test]
