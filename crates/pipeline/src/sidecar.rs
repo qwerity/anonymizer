@@ -44,8 +44,12 @@ pub fn build(src: &Path, info: &VideoInfo, params: &Params, models: &Models) -> 
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         Ok((name, json!(sha256(path)?)))
     };
-    let model_hashes: serde_json::Map<String, Value> =
+    let mut model_hashes: serde_json::Map<String, Value> =
         [model_hash(&models.yunet)?, model_hash(&models.retinaface)?].into_iter().collect();
+    if let Some(persons) = &models.persons {
+        let (name, hash) = model_hash(persons)?;
+        model_hashes.insert(name, hash);
+    }
     Ok(json!({
         "source_sha256": sha256(src)?,
         "video": {

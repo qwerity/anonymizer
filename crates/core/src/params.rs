@@ -40,6 +40,10 @@ pub struct Params {
     pub probable_score: f32,
     /// Lowest YuNet score sent to review.
     pub weak_score: f32,
+    /// Score at which a face inside a detected person's head region is masked (as probable) on
+    /// either detector alone; used only with a person model.
+    #[serde(default = "default_head_face_score")]
+    pub head_face_score: f32,
     /// Verifier score that masks (as probable) with no primary detection.
     pub verifier_alone_score: f32,
     /// IoU at which a verifier box counts as agreeing with a primary box.
@@ -70,6 +74,10 @@ pub struct Params {
     pub crf: u32,
 }
 
+fn default_head_face_score() -> f32 {
+    0.5
+}
+
 impl Default for Params {
     fn default() -> Self {
         Self {
@@ -84,6 +92,7 @@ impl Default for Params {
             confirm_score: 0.8,
             probable_score: 0.5,
             weak_score: 0.5,
+            head_face_score: default_head_face_score(),
             verifier_alone_score: 0.85,
             verifier_agree_iou: 0.3,
             edge_heads: EdgeHeads::Review,

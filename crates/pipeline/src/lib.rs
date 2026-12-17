@@ -4,6 +4,7 @@
 mod anonymize;
 mod fusion;
 mod gate;
+mod heads;
 mod job;
 mod mask;
 mod progress;
@@ -74,6 +75,9 @@ pub struct Models {
     pub yunet: PathBuf,
     /// RetinaFace ResNet50 with symbolic input size (see the README for the export step).
     pub retinaface: PathBuf,
+    /// Optional COCO YOLO person model with a fixed input size; when set, faces are also looked
+    /// for, enlarged, in the head region of every person found (for wide shots, such as CCTV).
+    pub persons: Option<PathBuf>,
     pub backend: Backend,
 }
 
@@ -84,6 +88,7 @@ impl Models {
         Self {
             yunet: dir.join("yunet_2023mar_dynamic.onnx"),
             retinaface: dir.join("retinaface_r50.onnx"),
+            persons: None,
             backend,
         }
     }

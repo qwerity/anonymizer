@@ -76,6 +76,21 @@ enum Command {
         /// Partial heads cut off by the top edge: ignore, send to review, or mask.
         #[arg(long, value_enum, default_value = "review")]
         edge_heads: EdgeMode,
+        /// Width of the downscaled frame the detectors and tracker work on; larger finds smaller
+        /// faces at a higher cost.
+        #[arg(long, default_value_t = Params::default().analysis_width, value_parser = clap::value_parser!(u32).range(64..))]
+        analysis_width: u32,
+        /// Also run the primary detector at 2x the analysis width on every Nth keyframe; 0 disables.
+        #[arg(long, default_value_t = Params::default().hires_every)]
+        hires_every: u32,
+        /// COCO YOLO person model (ONNX, fixed input size, as exported by Ultralytics). Faces are
+        /// then also looked for, enlarged, in the head region of each person: for wide shots such
+        /// as CCTV, where faces are a few pixels wide.
+        #[arg(long)]
+        persons: Option<PathBuf>,
+        /// Score at which a face inside a person's head region is masked; needs --persons.
+        #[arg(long, default_value_t = Params::default().head_face_score, requires = "persons")]
+        head_face_score: f32,
     },
     /// Re-render from a (reviewer-edited) masks.json without running detection.
     Render {
@@ -129,8 +144,8 @@ fn default_models_dir(local: &Path, exe_dir: Option<&Path>) -> PathBuf {
         .unwrap_or_else(|| local.to_owned())
 }
 
-fn anonymize(cli: &Cli, input: &Path, out: &Path, params: Params, no_verify: bool) -> Result<ExitCode> {
-    let options = JobOptions { params, models: models(cli), verify: !no_verify };
+fn anonymize(input: &Path, out: &Path, params: Params, models: Models, no_verify: bool) -> Result<ExitCode> {
+    let options = JobOptions { params, models, verify: !no_verify };
     let outcome =
         run_job(input, out, &options).with_context(|| format!("anonymizing {}", input.display()))?;
     Ok(match outcome {
@@ -148,14 +163,34 @@ fn anonymize(cli: &Cli, input: &Path, out: &Path, params: Params, no_verify: boo
 fn run(cli: &Cli) -> Result<ExitCode> {
     let Some(command) = &cli.command else { return review(cli, None, None) };
     match command {
-        Command::Anonymize { input, out, dense, encoder, no_verify, edge_heads } => {
+        Command::Anonymize {
+            input,
+            out,
+            dense,
+            encoder,
+            no_verify,
+            edge_heads,
+            analysis_width,
+            hires_every,
+            persons,
+            head_face_score,
+        } => {
             let edge_heads = match edge_heads {
                 EdgeMode::Off => EdgeHeads::Off,
                 EdgeMode::Review => EdgeHeads::Review,
                 EdgeMode::Mask => EdgeHeads::Mask,
             };
-            let params = Params { dense: *dense, encoder: encoder.clone(), edge_heads, ..Params::default() };
-            anonymize(cli, input, out, params, *no_verify)
+            let params = Params {
+                dense: *dense,
+                encoder: encoder.clone(),
+                edge_heads,
+                analysis_width: *analysis_width,
+                hires_every: *hires_every,
+                head_face_score: *head_face_score,
+                ..Params::default()
+            };
+            let models = Models { persons: persons.clone(), ..models(cli) };
+            anonymize(input, out, params, models, *no_verify)
         }
         Command::Render { source, masks, out, encoder, copy_unmasked, reencode_all } => {
             let log = read_mask_log(masks)?;

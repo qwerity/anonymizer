@@ -60,6 +60,8 @@ pub enum Reason {
     EdgePartial,
     /// Only the verifier fired.
     VerifierOnly,
+    /// Inside the head region of a detected person.
+    PersonHead,
 }
 
 /// One face candidate in the coordinates of the image it was detected in.

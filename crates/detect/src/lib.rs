@@ -4,6 +4,7 @@
 //! trained verifier. Both return [`Detection`]s in the pixels of the image they were given.
 
 mod nms;
+mod persons;
 mod retinaface;
 mod sessions;
 mod yunet;
@@ -13,6 +14,7 @@ use std::sync::OnceLock;
 
 pub use anon_core::Detection;
 pub use nms::nms;
+pub use persons::{Person, Persons};
 pub use retinaface::RetinaFace;
 pub use yunet::YuNet;
 

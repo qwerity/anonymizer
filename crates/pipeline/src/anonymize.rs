@@ -11,12 +11,13 @@ use std::path::Path;
 use std::time::Instant;
 
 use anon_core::{Detection, Flag, FrameLog, MaskEntry, Params, Reason, Rect, Tier, WeakEntry};
-use anon_detect::{RetinaFace, YuNet};
+use anon_detect::{Persons, RetinaFace, YuNet};
 use anon_imgproc::{Bgr, resize_area};
 use anon_track::{Pyramid, propagate};
 use anon_video::{Decoder, Encoder};
 use serde::Serialize;
 
+use crate::heads::search;
 use crate::render::encoder_like;
 use crate::{Gate, Models, PipelineError, Signals, StageTimer, classify, cross_nms, obscure, round};
 
@@ -27,6 +28,9 @@ const CROSS_PASS_IOU: f32 = 0.4;
 /// Detector score floor; fusion decides what is a face.
 const YUNET_THRESHOLD: f32 = 0.3;
 const VERIFIER_THRESHOLD: f32 = 0.5;
+/// Person score floor; low because a missed person can hide a face, and an extra head region only
+/// costs one small detection.
+const PERSON_THRESHOLD: f32 = 0.25;
 
 /// Counters and the per-frame log of one pass.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -42,6 +46,8 @@ pub struct AnonymizeResult {
     pub analysis_size: (u32, u32),
     /// Where the detectors ran, e.g. `CoreML` or `CPU`.
     pub backend: &'static str,
+    /// Head regions searched for faces; zero without a person model.
+    pub head_regions: u64,
 }
 
 /// One buffered frame with its analysis data and the masks assigned to it.
@@ -173,6 +179,8 @@ struct Anonymizer<'a> {
     padding: Padding,
     yunet: YuNet,
     retinaface: RetinaFace,
+    persons: Option<Persons>,
+    head_regions: u64,
     tracks: Vec<Track>,
     next_id: u64,
     keyframes: u64,
@@ -192,12 +200,24 @@ impl Anonymizer<'_> {
             })?;
             dets.extend(hi.iter().map(|d| d.scaled(0.5, 0.5)));
         }
-        let verifier = self.timer.time("detect_verifier", || self.retinaface.detect(&item.small))?;
+        let mut verifier = self.timer.time("detect_verifier", || self.retinaface.detect(&item.small))?;
+        let heads = if let Some(persons) = &mut self.persons {
+            let people = self.timer.time("detect_persons", || persons.detect(&item.full))?;
+            let (yunet, retinaface) = (&mut self.yunet, &mut self.retinaface);
+            let found = self.timer.time("detect_heads", || search(&item.full, &people, yunet, retinaface))?;
+            let k = 1.0 / self.padding.scale;
+            dets.extend(found.primary.iter().map(|d| d.scaled(k, k)));
+            verifier.extend(found.verifier.iter().map(|d| d.scaled(k, k)));
+            self.head_regions += found.regions.len() as u64;
+            found.regions.iter().map(|r| r.scaled(k, k)).collect()
+        } else {
+            Vec::new()
+        };
         #[expect(clippy::cast_precision_loss, reason = "frame sizes are far below 2^24")]
         let size = (self.analysis.0 as f32, self.analysis.1 as f32);
         let out = self
             .timer
-            .time("fusion", || classify(&cross_nms(&dets, CROSS_PASS_IOU), &verifier, size, self.p));
+            .time("fusion", || classify(&cross_nms(&dets, CROSS_PASS_IOU), &verifier, &heads, size, self.p));
         self.keyframes += 1;
         Ok(out)
     }
@@ -388,6 +408,12 @@ pub fn anonymize_with_progress(
         padding: Padding { pad: p.pad, edge_pad: p.edge_pad, growth: p.uncertainty_growth, scale },
         yunet: YuNet::load(&models.yunet, models.backend, YUNET_THRESHOLD)?,
         retinaface: RetinaFace::load(&models.retinaface, models.backend, VERIFIER_THRESHOLD)?,
+        persons: models
+            .persons
+            .as_deref()
+            .map(|model| Persons::load(model, models.backend, PERSON_THRESHOLD))
+            .transpose()?,
+        head_regions: 0,
         tracks: Vec::new(),
         next_id: 0,
         keyframes: 0,
@@ -433,7 +459,7 @@ pub fn anonymize_with_progress(
         }
     }
     an.close_window(&mut buf, None)?;
-    let keyframes = an.keyframes;
+    let (keyframes, head_regions) = (an.keyframes, an.head_regions);
     let backend = an.yunet.backend().name();
     an.emit(buf, &mut encoder, &mut log)?;
     an.timer.time("encode", || encoder.finish())?;
@@ -445,6 +471,7 @@ pub fn anonymize_with_progress(
         wall_s: round(started.elapsed().as_secs_f64(), 2),
         analysis_size: analysis,
         backend,
+        head_regions,
     })
 }
 
